@@ -28,3 +28,11 @@ picture `haze_noise.webp` are translated or copied from version 2.3.0.
 
 The Cupertino (iOS look-and-feel) layer, the Metal renderer and the test
 tooling are original works and are not derived from AOSP.
+
+Linux only: `Sources/ComposeSkia/node/` is taken from Skiko (https://github.com/JetBrains/skiko), Copyright JetBrains
+s.r.o. and respective authors and developers, Apache License 2.0; parts of it are adopted from AOSP's HWUI.
+
+Linux only: the player links statically with Skia (https://skia.org), which is downloaded and not part of this
+repository. Skia is Copyright (c) 2011 Google Inc., BSD 3-Clause License, in `LICENSES/BSD-3-Clause-Skia.txt`. The
+prebuilt archive (JetBrains' skia-pack) also has HarfBuzz, ICU, FreeType, libpng, libjpeg-turbo, libwebp, zlib and
+Expat, each under its own license, which a distributed program has to carry.
