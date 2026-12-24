@@ -20,6 +20,11 @@ for try await piece in answer.body { save(piece) }
 - **Follows redirects** by OkHttp's rules, and has connect, read and whole-call timeouts.
 - **Tests without a network** with `FakeHttp`.
 
+## Do you need it?
+
+Not if your app uses Foundation on Android and Linux anyway, or runs only on Apple's systems: `URLSession` does the job there. It is for Android and Linux apps
+that leave Foundation out.
+
 ## Add it to an app
 
 ```swift
