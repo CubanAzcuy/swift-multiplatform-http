@@ -154,8 +154,8 @@ final class PlatformHttpTests: XCTestCase {
     func testFailures() async throws {
         do { _ = try await http.send(request("/short")); XCTFail() } catch {}
         do { _ = try await http.send(HttpRequest("http://127.0.0.1:1/")); XCTFail() } catch { XCTAssertTrue(error is HttpError, "\(error)") }
-        do { _ = try await http.send(HttpRequest("file:///etc/passwd")); XCTFail() } catch {}
-        do { _ = try await http.send(request("/hello", "GET", ["X": "a\r\nY: b"])); XCTFail() } catch {}
+        await expect(.invalidRequest("not an http URL: file:///etc/passwd"), HttpRequest("file:///etc/passwd"))
+        await expect(.invalidRequest("line break in the request"), request("/hello", "GET", ["X": "a\r\nY: b"]))
         XCTAssertFalse(server.requests.contains { $0.headers["y"] != nil })
     }
 
@@ -191,6 +191,29 @@ final class FakeHttpTests: XCTestCase {
         try await Task.sleep(nanoseconds: 100_000_000)
         task.cancel()
         do { _ = try await task.value; XCTFail() } catch { XCTAssertTrue(error is CancellationError) }
+    }
+
+    func testAShortBodyIsTruncatedAndACompressedOneHasNoLength() async throws {
+        let short = FakeHttp { _ in FakeHttp.Reply(headers: ["Content-Length": "4"], chunks: [[1, 2]]) }
+        do { _ = try await short.send(HttpRequest("https://example.test/")); XCTFail() } catch { XCTAssertEqual(error as? HttpError, .truncated) }
+        let packed = FakeHttp { _ in FakeHttp.Reply(headers: ["Content-Length": "4", "Content-Encoding": "gzip"], chunks: [[1, 2, 3, 4, 5, 6]]) }
+        let s = try await packed.stream(HttpRequest("https://example.test/"))
+        XCTAssertNil(s.contentLength)
+        let r = try await packed.send(HttpRequest("https://example.test/"))
+        XCTAssertEqual(r.body.count, 6)
+    }
+
+    /// What the platform stops reading by: how many parts wait, and how many are left after one is taken.
+    func testPartsWaitingForASlowReaderAreCounted() async throws {
+        let channel = HttpChannel(), left = Box()
+        channel.connect(room: { left.add($0, nil) }, stop: {})
+        channel.receive(status: 200, headers: [:])
+        XCTAssertEqual((0 ..< 3).map { channel.receive([UInt8($0)]) }, [1, 2, 3])
+        XCTAssertEqual(channel.waitingParts, 3)
+        let exchange = try await channel.exchange()
+        let part = try await exchange.read()
+        XCTAssertEqual(part, [0])
+        XCTAssertEqual(left.progress.map(\.0), [2])
     }
 
     func testResolve() {

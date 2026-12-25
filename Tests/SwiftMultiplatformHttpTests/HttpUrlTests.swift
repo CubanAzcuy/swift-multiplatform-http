@@ -14,4 +14,9 @@ final class HttpUrlTests: XCTestCase {
     func testNoValueIsLeftOut() {
         XCTAssertEqual(HttpRequest(HttpUrl("https://a.b").addQueryParameter("i", nil)).url, "https://a.b")
     }
+
+    func testNeitherAFragmentNorADotSegmentChangesWhereTheRequestGoes() {
+        XCTAssertEqual("\(HttpUrl("https://a.b/c#top").addQueryParameter("q", "1"))", "https://a.b/c?q=1")
+        XCTAssertEqual("\(HttpUrl("https://a.b/c").addPathSegment("..").addPathSegment("."))", "https://a.b/c")
+    }
 }

@@ -8,13 +8,15 @@ public struct HttpUrl: Hashable, Sendable, CustomStringConvertible {
 
     /// `base` is an address as it is, with or without a path and a query.
     public init(_ base: String) {
-        let parts = base.split(separator: "?", maxSplits: 1, omittingEmptySubsequences: false)
+        let parts = base.prefix { $0 != "#" }.split(separator: "?",          // a fragment is not sent, and would swallow what is added
+                                maxSplits: 1, omittingEmptySubsequences: false)
         path = String(parts.first ?? "")
         query = parts.count > 1 ? String(parts[1]) : ""
     }
 
     /// One more part of the path. A "/" in it is escaped, so it can't lead to another place.
     public func addPathSegment(_ segment: String) -> HttpUrl {
+        if segment == "." || segment == ".." { return self }          // dot segments are resolved on the way, so none is added
         var url = self
         url.path += (path.hasSuffix("/") ? "" : "/") + Self.escape(segment)
         return url

@@ -35,6 +35,10 @@ public final class FakeHttp: HttpClient, @unchecked Sendable {
             channel.receive(status: reply.status, headers: reply.headers)
             do {
                 for chunk in reply.chunks {
+                    if reply.delay > request.readTimeout {          // a silence longer than the real client waits
+                        try await Task.sleep(nanoseconds: UInt64(request.readTimeout * 1e9))
+                        channel.finish(HttpError.timeout); return
+                    }
                     if reply.delay > 0 { try await Task.sleep(nanoseconds: UInt64(reply.delay * 1e9)) }
                     channel.receive(chunk)
                 }

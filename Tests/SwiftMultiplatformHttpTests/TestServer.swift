@@ -1,12 +1,16 @@
 import Foundation
 #if canImport(Darwin)
 import Darwin
+#elseif os(Android)
+import Android
 #else
 import Glibc
 #endif
 
 #if canImport(Darwin)
 private let systemSend = Darwin.send
+#elseif os(Android)
+private let systemSend = Android.send
 #else
 private let systemSend = Glibc.send
 #endif
