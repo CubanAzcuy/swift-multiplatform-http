@@ -40,6 +40,8 @@ final class HttpChannel: @unchecked Sendable {
         w?.resume(returning: (status, headers))
     }
 
+    var waitingParts: Int { lock.lock(); defer { lock.unlock() }; return parts.count }
+
     /// Returns how many parts wait to be read.
     @discardableResult
     func receive(_ part: [UInt8]) -> Int {

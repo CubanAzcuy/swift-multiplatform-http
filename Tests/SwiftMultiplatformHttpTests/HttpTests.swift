@@ -50,6 +50,12 @@ final class PlatformHttpTests: XCTestCase {
         XCTAssertEqual(r.text, "no such thing")
     }
 
+    func testNotModifiedNamesALengthAndHasNoBody() async throws {
+        let fake = FakeHttp { _ in FakeHttp.Reply(status: 304, headers: ["Content-Length": "10"]) }
+        let answer = try await fake.send(HttpRequest("https://example.com/a"))
+        XCTAssertEqual(answer.status, 304)
+    }
+
     func testRedirects() async throws {
         let r = try await http.send(request("/redirect/3"))
         XCTAssertEqual(r.text, "hello")

@@ -52,6 +52,8 @@ object HttpEngine {
             c.readTimeout = readMillis
             for (i in headers.indices step 2) c.addRequestProperty(headers[i], headers[i + 1])
             val bytes = body ?: if (method == "POST" || method == "PUT" || method == "PATCH") ByteArray(0) else null
+            // Asking for the output stream turns a GET into a POST: better to fail than to send another method.
+            require(bytes == null || method != "GET") { "Android cannot send a body with GET" }
             if (bytes != null) {
                 c.doOutput = true
                 c.setFixedLengthStreamingMode(bytes.size)
@@ -60,7 +62,10 @@ object HttpEngine {
             val status = c.responseCode
             val fields = ArrayList<String>()
             for ((name, values) in c.headerFields) if (name != null) for (v in values) { fields.add(name); fields.add(v) }
-            call.input = if (status >= 400) c.errorStream else c.inputStream
+            val raw = if (status >= 400) c.errorStream else c.inputStream
+            // Asked for by the request's own Accept-Encoding, gzip is left to us here; curl and URLSession decode it.
+            val gzip = raw != null && method != "HEAD" && status != 204 && status != 304 && c.contentLength != 0 && c.contentEncoding.equals("gzip", true)
+            call.input = if (gzip) java.util.zip.GZIPInputStream(raw) else raw
             head(id, status, fields.toTypedArray())
         }
     }

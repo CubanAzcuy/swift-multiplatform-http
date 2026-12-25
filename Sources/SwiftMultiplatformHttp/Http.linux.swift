@@ -40,7 +40,7 @@ private final class CurlCall: @unchecked Sendable {
         set(CURLOPT_PROTOCOLS_STR, "http,https")
         set(CURLOPT_NOSIGNAL, 1)
         set(CURLOPT_CONNECTTIMEOUT_MS, Int(request.connectTimeout * 1000))
-        if request.headers["Accept-Encoding"] == nil { set(CURLOPT_ACCEPT_ENCODING, "") }     // what curl can undo
+        set(CURLOPT_ACCEPT_ENCODING, "")     // decodes what curl can, also when the request names the encodings itself
         if request.method == "HEAD" { set(CURLOPT_NOBODY, 1) }
         if let body = request.body {
             set(CURLOPT_POSTFIELDSIZE, body.count)
@@ -98,8 +98,9 @@ private final class CurlCall: @unchecked Sendable {
 
     private func body(_ b: UnsafeRawBufferPointer) -> Int {
         if stopped { return 0 }
-        var waiting = channel.receive([UInt8](b))
-        while waiting >= 4 && !stopped { wake.wait(); waiting -= 1 }     // the reader is behind
+        channel.receive([UInt8](b))
+        // The reader is behind. Asked anew after each wake: parts taken before signalled too.
+        while channel.waitingParts >= 4 && !stopped { wake.wait() }
         lastData = now()
         return stopped ? 0 : b.count
     }
@@ -107,7 +108,9 @@ private final class CurlCall: @unchecked Sendable {
     /// Called often, also while nothing arrives: the place to cancel and to notice silence.
     private func tick(_ total: curl_off_t) -> Int32 {
         if total != moved { moved = total; lastData = now() }
-        if now() - lastData > request.readTimeout { timedOut = true; return 1 }
+        // Before the answer's head, connecting may be what is silent: the longer limit then.
+        let limit = headers.fields.isEmpty ? max(request.readTimeout, request.connectTimeout) : request.readTimeout
+        if now() - lastData > limit { timedOut = true; return 1 }
         return stopped ? 1 : 0
     }
 }

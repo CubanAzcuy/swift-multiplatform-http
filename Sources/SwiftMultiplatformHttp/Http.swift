@@ -6,7 +6,8 @@ import Foundation
 import SwiftMultiplatformFoundation
 #endif
 
-/// Names are matched without regard to case; the order and repeats are kept.
+/// Names are matched without regard to case. Order and repeats are kept, except on Apple: URLSession joins repeated
+/// headers with ", " (Set-Cookie too) and gives them no order.
 public struct HttpHeaders: ExpressibleByDictionaryLiteral, Sendable, CustomStringConvertible {
     public private(set) var fields: [(name: String, value: String)] = []
     public init() {}
@@ -30,6 +31,7 @@ public struct HttpRequest: Sendable {
     public var headers: HttpHeaders
     public var body: [UInt8]?
     /// Seconds. `readTimeout` is the longest silence; `callTimeout` bounds the whole call, redirects and body included.
+    /// Apple has no `connectTimeout`: connecting counts as silence there.
     public var connectTimeout: Double = 10, readTimeout: Double = 10
     public var callTimeout: Double? = nil
     public var followRedirects = true
@@ -102,7 +104,9 @@ extension HttpClient {
             if r.followRedirects, let next = redirect(r, status: x.status, headers: x.headers) { r = next; continue }
             let length = x.headers["Content-Encoding"].map { $0 == "identity" } ?? true ? x.headers["Content-Length"].flatMap { Int($0) } : nil
             let read = x.read
-            return HttpStream(status: x.status, headers: x.headers, url: r.url, contentLength: r.method == "HEAD" ? 0 : length,
+            // These have no body, whatever length they name (a 304 names that of the unchanged resource).
+            let bodiless = r.method == "HEAD" || x.status == 204 || x.status == 304
+            return HttpStream(status: x.status, headers: x.headers, url: r.url, contentLength: bodiless ? 0 : length,
                               body: AsyncThrowingStream(unfolding: { try await read() }))
         }
         throw HttpError.tooManyRedirects
