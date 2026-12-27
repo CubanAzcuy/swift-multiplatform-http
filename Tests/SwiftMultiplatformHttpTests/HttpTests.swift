@@ -78,6 +78,14 @@ final class PlatformHttpTests: XCTestCase {
         }
     }
 
+    func testUsualLoginsStayWithTheirServer() {
+        var r = HttpRequest("https://a.example/x")
+        for name in ["X-Plex-Token", "x-emby-token", "X-Api-Key", "Accept"] { r.headers.add(name, "v") }
+        let away = redirect(r, status: 302, headers: ["Location": "https://b.example/y"]), here = redirect(r, status: 302, headers: ["Location": "/y"])
+        XCTAssertEqual(away?.headers.fields.map(\.name), ["Accept"])
+        XCTAssertEqual(here?.headers.fields.count, 4)
+    }
+
     func testRedirectMethodAndBody() async throws {
         let other = try await http.send(request("/see-other", "POST", [:], "x"))
         XCTAssertEqual(other.text, "GET ")

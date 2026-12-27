@@ -12,9 +12,12 @@ func redirect(_ r: HttpRequest, status: Int, headers: HttpHeaders) -> HttpReques
     }
     // Credentials don't go to another scheme, host or port.
     if origin(next.url) != origin(r.url) { next.headers.remove("Authorization"); next.headers.remove("Cookie"); next.headers.remove("Host") }
-    if leavesServer(from: r.url, to: next.url) { for name in r.privateHeaders { next.headers.remove(name) } }
+    if leavesServer(from: r.url, to: next.url) { for name in usualLogins + r.privateHeaders { next.headers.remove(name) } }
     return next
 }
+
+/// Logins under the names that Plex, Jellyfin, Emby and many web services use.
+private let usualLogins = ["Proxy-Authorization", "X-Plex-Token", "X-Emby-Token", "X-Emby-Authorization", "X-MediaBrowser-Token", "X-Api-Key", "Api-Key"]
 
 /// True when the new address is another server. The same one moving from http to https, both at their usual ports, is not.
 func leavesServer(from old: String, to new: String) -> Bool {

@@ -35,7 +35,8 @@ public struct HttpRequest: Sendable {
     public var connectTimeout: Double = 10, readTimeout: Double = 10
     public var callTimeout: Double? = nil
     public var followRedirects = true
-    /// Names of headers that hold a login beside `Authorization` and `Cookie`, such as `X-Api-Key`. A redirect to another server doesn't get them.
+    /// Names of headers that hold a login under a name of your own: `Authorization`, `Cookie`, `X-Api-Key` and the like
+    /// (`X-Plex-Token`, `X-Emby-Token`) are known. A redirect to another server doesn't get them.
     public var privateHeaders: [String] = []
 
     public init(_ url: String, method: String = "GET", headers: HttpHeaders = [:], body: [UInt8]? = nil) {

@@ -20,8 +20,8 @@ for try await piece in answer.body { save(piece) }
 
 - **Streams.** The body arrives while you loop over it; nothing waits for the whole file.
 - **Cancels.** Cancelling the task ends the connection.
-- **Follows redirects** by OkHttp's rules, and has connect, read and whole-call timeouts. `Authorization` and `Cookie` don't go to another server, nor do
-  the headers named in `privateHeaders`.
+- **Follows redirects** by OkHttp's rules, and has connect, read and whole-call timeouts. `Authorization`, `Cookie` and the usual login headers
+  (`X-Api-Key`, `X-Plex-Token`, `X-Emby-Token`) don't go to another server, nor do the headers named in `privateHeaders`.
 - **Tests without a network** with `FakeHttp`.
 
 ## Do you need it?
