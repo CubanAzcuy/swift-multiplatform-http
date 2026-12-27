@@ -68,6 +68,16 @@ final class PlatformHttpTests: XCTestCase {
         await expect(.tooManyRedirects, request("/loop"))
     }
 
+    func testPrivateHeadersStayWithTheirServer() async throws {
+        for (path, isPrivate, wanted) in [("/here-key", true, "secret"), ("/elsewhere-key", true, "none"), ("/elsewhere-key", false, "secret")] {
+            var r = request(path)
+            r.headers.add("X-Key", "secret")
+            r.privateHeaders = isPrivate ? ["x-key"] : []
+            let answer = try await http.send(r)
+            XCTAssertEqual(String(decoding: answer.body, as: UTF8.self), wanted, "\(path) \(isPrivate)")
+        }
+    }
+
     func testRedirectMethodAndBody() async throws {
         let other = try await http.send(request("/see-other", "POST", [:], "x"))
         XCTAssertEqual(other.text, "GET ")

@@ -12,7 +12,16 @@ func redirect(_ r: HttpRequest, status: Int, headers: HttpHeaders) -> HttpReques
     }
     // Credentials don't go to another scheme, host or port.
     if origin(next.url) != origin(r.url) { next.headers.remove("Authorization"); next.headers.remove("Cookie"); next.headers.remove("Host") }
+    if leavesServer(from: r.url, to: next.url) { for name in r.privateHeaders { next.headers.remove(name) } }
     return next
+}
+
+/// True when the new address is another server. The same one moving from http to https, both at their usual ports, is not.
+func leavesServer(from old: String, to new: String) -> Bool {
+    let a = origin(old), b = origin(new)
+    if a == b { return false }
+    let host = a.dropFirst("http://".count)
+    return !(a.hasPrefix("http://") && !host.contains(":") && b == "https://" + host)
 }
 
 private func parts(_ url: String) -> (scheme: String, authority: String, path: String, query: String) {

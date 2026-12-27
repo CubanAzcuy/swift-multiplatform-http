@@ -118,6 +118,9 @@ final class TestServer: @unchecked Sendable {
         else if path == "/elsewhere" { head("302 Found", ["Location: http://localhost:\(port)/auth"]) }
         else if path == "/here" { head("302 Found", ["Location: auth"]) }
         else if path == "/auth" { reply(r.headers["authorization"] ?? "none") }
+        else if path == "/key" { reply(r.headers["x-key"] ?? "none") }
+        else if path == "/elsewhere-key" { head("302 Found", ["Location: http://localhost:\(port)/key"]) }
+        else if path == "/here-key" { head("302 Found", ["Location: key"]) }
         else if path == "/stall" { sleep(5) }
         else if path == "/stall-body" { head("200 OK", length: 10); _ = send([1, 2, 3]); sleep(5) }
         else if path == "/short" { head("200 OK", length: 10); _ = send([1, 2, 3]) }
