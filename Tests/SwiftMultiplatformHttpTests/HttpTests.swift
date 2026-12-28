@@ -27,7 +27,7 @@ final class PlatformHttpTests: XCTestCase {
         XCTAssertEqual(r.status, 200)
         XCTAssertEqual(r.text, "hello")
         XCTAssertEqual(r.headers["content-length"], "5")
-        XCTAssertEqual(r.headers["X-Twice"]?.replacingOccurrences(of: " ", with: ""), "a,b")
+        XCTAssertEqual(r.headers["X-Twice"]?.filter { $0 != " " }, "a,b")
         XCTAssertEqual(r.url, server.base + "/hello")
     }
 

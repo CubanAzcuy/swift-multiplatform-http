@@ -1,9 +1,12 @@
-import Foundation
+import SwiftMultiplatformHttp
 #if canImport(Darwin)
+import Foundation
 import Darwin
 #elseif os(Android)
 import Android
+import XCTest
 #else
+import Foundation
 import Glibc
 #endif
 
@@ -31,7 +34,7 @@ final class TestServer: @unchecked Sendable {
 
     init() throws {
         signal(SIGPIPE, SIG_IGN)
-        #if canImport(Darwin)
+        #if canImport(Darwin) || os(Android)
         let s = socket(AF_INET, SOCK_STREAM, 0)
         #else
         let s = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0)
@@ -43,7 +46,7 @@ final class TestServer: @unchecked Sendable {
         let ok = withUnsafeMutablePointer(to: &a) { p in
             p.withMemoryRebound(to: sockaddr.self, capacity: 1) { bind(s, $0, length) == 0 && listen(s, 64) == 0 && getsockname(s, $0, &length) == 0 }
         }
-        guard ok else { throw NSError(domain: "TestServer", code: Int(errno)) }
+        guard ok else { throw HttpError.network("the test server: \(errno)") }
         port = UInt16(bigEndian: a.sin_port)
         fd = s
         DispatchQueue(label: "accept").async { [weak self] in
@@ -70,12 +73,12 @@ final class TestServer: @unchecked Sendable {
             if !more() { return }
         }
         var r = Request()
-        let lines = String(decoding: data[..<end], as: UTF8.self).components(separatedBy: "\r\n")
-        let first = lines[0].components(separatedBy: " ")
+        let lines = String(decoding: data[..<end], as: UTF8.self).split(separator: "\r\n", omittingEmptySubsequences: false).map(String.init)
+        let first = lines[0].split(separator: " ", omittingEmptySubsequences: false).map(String.init)
         (r.method, r.path) = (first[0], first[1])
         for line in lines.dropFirst() {
             let p = line.split(separator: ":", maxSplits: 1)
-            r.headers[p[0].lowercased()] = p.count > 1 ? p[1].trimmingCharacters(in: .whitespaces) : ""
+            r.headers[p[0].lowercased()] = p.count > 1 ? String(p[1].drop { $0 == " " }) : ""
         }
         let length = Int(r.headers["content-length"] ?? "") ?? 0
         while data.count < end + 4 + length { if !more() { return } }
