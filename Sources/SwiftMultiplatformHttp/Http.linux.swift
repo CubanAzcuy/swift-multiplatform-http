@@ -25,7 +25,7 @@ private final class CurlCall: @unchecked Sendable {
     private var curl: UnsafeMutableRawPointer!
     private var headers = HttpHeaders()
     private var lastData = 0.0, moved: curl_off_t = -1
-    private var timedOut = false
+    private var timedOut = false, connected = false
 
     init(_ channel: HttpChannel, _ request: HttpRequest) { (self.channel, self.request) = (channel, request) }
 
@@ -108,8 +108,9 @@ private final class CurlCall: @unchecked Sendable {
     /// Called often, also while nothing arrives: the place to cancel and to notice silence.
     private func tick(_ total: curl_off_t) -> Int32 {
         if total != moved { moved = total; lastData = now() }
-        // Before the answer's head, connecting may be what is silent: the longer limit then.
-        let limit = headers.fields.isEmpty ? max(request.readTimeout, request.connectTimeout) : request.readTimeout
+        // Connecting has a limit of its own. The silence counts from when the request could go out.
+        if !connected && compose_pretransfer(curl) > 0 { connected = true; lastData = now() }
+        let limit = connected ? request.readTimeout : max(request.readTimeout, request.connectTimeout)
         if now() - lastData > limit { timedOut = true; return 1 }
         return stopped ? 1 : 0
     }
