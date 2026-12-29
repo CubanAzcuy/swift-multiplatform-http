@@ -24,6 +24,22 @@ for try await piece in answer.body { save(piece) }
   (`X-Api-Key`, `X-Plex-Token`, `X-Emby-Token`) don't go to another server, nor do the headers named in `privateHeaders`.
 - **Tests without a network** with `FakeHttp`.
 
+## A secure connection for other protocols
+
+`SecureSocket` is a TCP connection with TLS from the first byte, for text protocols such as SMTP on port 465: `NWConnection` on Apple, `SSLSocket` on
+Android, libcurl on Linux.
+
+```swift
+let mail = try await SecureSocket.connect(host: "smtp.example.com", port: 465)
+let greeting = try await mail.readLine()          // "220 …", nil at the end
+try await mail.write("EHLO my-app\r\n")
+```
+
+- **The certificate is checked** against the host's name on every platform. A wrong one throws, and nothing was sent.
+- **One call at a time.** An error, a timeout (`connectTimeout`, `replyTimeout`) or a cancelled task closes the connection.
+- **No STARTTLS** and no server side.
+- **Tests without a network** with `SecureSocket(FakeSecureTransport(greeting: ["220 hello"]) { line in ["250 ok"] })`.
+
 ## Do you need it?
 
 Not if your app uses Foundation on Android and Linux anyway, or runs only on Apple's systems: `URLSession` does the job there. It is for Android and Linux apps
