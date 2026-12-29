@@ -3,7 +3,7 @@ import CSwiftMultiplatformCurl
 import SwiftMultiplatformFoundation
 import Glibc
 
-private let curlStarted: Void = { curl_global_init(Int(CURL_GLOBAL_DEFAULT)) }()
+let curlStarted: Void = { curl_global_init(Int(CURL_GLOBAL_DEFAULT)) }()
 
 /// libcurl, one thread per running request.
 public struct PlatformHttp: HttpClient {

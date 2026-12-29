@@ -10,6 +10,7 @@ class HttpStart : ContentProvider() {
         try {
             System.loadLibrary("ComposeApp")
             HttpEngine.start()
+            SocketEngine.start()
         } catch (_: UnsatisfiedLinkError) {
             // This app's Swift code doesn't link SwiftMultiplatformHttp.
         }

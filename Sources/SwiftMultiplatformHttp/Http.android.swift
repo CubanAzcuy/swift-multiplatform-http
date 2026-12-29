@@ -4,8 +4,8 @@ import SwiftMultiplatformFoundation
 
 // HttpURLConnection on the threads of http/HttpEngine.kt, which calls back with each step.
 
-private typealias Env = UnsafeMutablePointer<JNIEnv?>
-nonisolated(unsafe) private var vm: UnsafeMutablePointer<JavaVM?>?
+typealias Env = UnsafeMutablePointer<JNIEnv?>
+nonisolated(unsafe) private(set) var vm: UnsafeMutablePointer<JavaVM?>?
 nonisolated(unsafe) private var engine: jclass?
 nonisolated(unsafe) private var openID: jmethodID?, readID: jmethodID?, cancelID: jmethodID?
 
@@ -23,12 +23,12 @@ public func httpStart(_ e: UnsafeMutablePointer<JNIEnv?>, _ cls: jclass) {
     cancelID = f.GetStaticMethodID!(e, cls, "cancel", "(J)V")
 }
 
-private func string(_ e: Env, _ s: jstring) -> String {
+func string(_ e: Env, _ s: jstring) -> String {
     let f = e.pointee!.pointee, n = f.GetStringLength!(e, s)
     return String(decoding: [UInt16](unsafeUninitializedCapacity: Int(n)) { b, c in f.GetStringRegion!(e, s, 0, n, b.baseAddress!); c = Int(n) }, as: UTF16.self)
 }
 
-private func withJava(_ body: (Env, JNINativeInterface) -> Void) {
+func withJava(_ body: (Env, JNINativeInterface) -> Void) {
     guard let vm else { return }
     var p: UnsafeMutableRawPointer?, attached: Env?
     if vm.pointee!.pointee.GetEnv!(vm, &p, jint(JNI_VERSION_1_6)) != JNI_OK { _ = vm.pointee!.pointee.AttachCurrentThread!(vm, &attached, nil) }

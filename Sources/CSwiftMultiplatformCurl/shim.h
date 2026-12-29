@@ -9,3 +9,4 @@ static inline CURLcode compose_setopt_progress(CURL *c, int (*f)(void *, curl_of
 // Seconds until the connection (and its TLS) was made and the request could go out; 0 before that.
 static inline double compose_pretransfer(CURL *c) { double s = 0; curl_easy_getinfo(c, CURLINFO_PRETRANSFER_TIME, &s); return s; }
 static inline CURLcode compose_status(CURL *c, long *status) { return curl_easy_getinfo(c, CURLINFO_RESPONSE_CODE, status); }
+static inline int compose_socket(CURL *c) { curl_socket_t s = CURL_SOCKET_BAD; curl_easy_getinfo(c, CURLINFO_ACTIVESOCKET, &s); return (int)s; }
