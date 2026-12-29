@@ -3,7 +3,7 @@
 [![License: Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
 ![State: experimental](https://img.shields.io/badge/state-experimental-orange)
 
-One small HTTP client over each platform's own: `URLSession` on Apple, `HttpURLConnection` on Android, libcurl on Linux. It keeps Foundation, and its 36 MB of
+One small HTTP client over each platform's own: `URLSession` on Apple, `HttpURLConnection` on Android, libcurl on Linux, `fetch` in a web page. It keeps Foundation, and its 36 MB of
 data, out of Android and Linux apps.
 
 > [!WARNING]
@@ -23,6 +23,14 @@ for try await piece in answer.body { save(piece) }
 - **Follows redirects** by OkHttp's rules, and has connect, read and whole-call timeouts. `Authorization`, `Cookie` and the usual login headers
   (`X-Api-Key`, `X-Plex-Token`, `X-Emby-Token`) don't go to another server, nor do the headers named in `privateHeaders`.
 - **Tests without a network** with `FakeHttp`.
+
+## In a web page
+
+Build with `COMPOSE_PLATFORM=web`, which is what brings JavaScriptKit in. `PlatformHttp` is then the browser's `fetch`: no cache, no cookies,
+no referrer. The app must have installed JavaScriptKit's event loop, as `runWebApp` does. Cancelling and timeouts work as elsewhere. The browser
+follows redirects itself, so `privateHeaders` can't be held back, and `followRedirects = false` turns a redirect into an error. A server
+on another origin must allow the call (CORS); when it doesn't, the device is offline or the server is down, the error is the same, because a
+page is told no more. `SecureSocket` says that it is not there.
 
 ## A secure connection for other protocols
 

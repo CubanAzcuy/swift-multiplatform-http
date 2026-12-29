@@ -152,9 +152,13 @@ extension HttpClient {
 }
 
 private func monotonic() -> Double {
+    #if os(WASI)            // Swift does not bring in WASI's clock ids
+    ProcessInfo.processInfo.systemUptime
+    #else
     var t = timespec()
     clock_gettime(CLOCK_MONOTONIC, &t)
     return Double(t.tv_sec) + Double(t.tv_nsec) / 1e9
+    #endif
 }
 
 private func check(_ r: HttpRequest) throws {
@@ -185,6 +189,8 @@ private final class DownloadFile {
                 let n = Darwin.write(fd, b.baseAddress! + at, b.count - at)
                 #elseif os(Android)
                 let n = Android.write(fd, b.baseAddress! + at, b.count - at)
+                #elseif os(WASI)
+                let n = WASILibc.write(fd, b.baseAddress! + at, b.count - at)
                 #else
                 let n = Glibc.write(fd, b.baseAddress! + at, b.count - at)
                 #endif

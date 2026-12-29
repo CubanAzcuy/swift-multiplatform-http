@@ -7,16 +7,20 @@ func library(_ repo: String) -> Package.Dependency {
 }
 let core: (String) -> Target.Dependency = { .product(name: $0, package: "swift-multiplatform") }
 // Foundation brings 36 MB of data on Android and Linux; this has the few types that are needed.
-let foundation = Target.Dependency.product(name: "SwiftMultiplatformFoundation", package: "swift-multiplatform", condition: .when(platforms: [.android, .linux]))
+let foundation = Target.Dependency.product(name: "SwiftMultiplatformFoundation", package: "swift-multiplatform", condition: .when(platforms: [.android, .linux, .wasi]))
+
+// JavaScriptKit is only for a web page. It is asked for only when building one, so that the other platforms never fetch it.
+let isWeb = Context.environment["COMPOSE_PLATFORM"] == "web"
+let javaScript: [Target.Dependency] = isWeb ? [.product(name: "JavaScriptKit", package: "JavaScriptKit", condition: .when(platforms: [.wasi]))] : []
 
 let package = Package(
     name: "swift-multiplatform-http",
     platforms: [.iOS(.v17), .tvOS(.v17), .macOS(.v14)],
     products: [.library(name: "SwiftMultiplatformHttp", targets: ["SwiftMultiplatformHttp"])],
-    dependencies: [library("swift-multiplatform")],
+    dependencies: [library("swift-multiplatform")] + (isWeb ? [.package(url: "https://github.com/swiftwasm/JavaScriptKit.git", .upToNextMinor(from: "0.65.0"))] : []),
     targets: [
-        // HttpURLConnection on Android (its Kotlin half is in Android/), URLSession on Apple, libcurl on Linux.
-        .target(name: "SwiftMultiplatformHttp", dependencies: [foundation, .target(name: "CSwiftMultiplatformCurl", condition: .when(platforms: [.linux]))]),
+        // HttpURLConnection on Android (its Kotlin half is in Android/), URLSession on Apple, libcurl on Linux, fetch in a web page.
+        .target(name: "SwiftMultiplatformHttp", dependencies: [foundation, .target(name: "CSwiftMultiplatformCurl", condition: .when(platforms: [.linux]))] + javaScript),
         .systemLibrary(name: "CSwiftMultiplatformCurl", providers: [.apt(["libcurl4-openssl-dev"])]),
         .testTarget(name: "SwiftMultiplatformHttpTests", dependencies: ["SwiftMultiplatformHttp"]),
     ],
