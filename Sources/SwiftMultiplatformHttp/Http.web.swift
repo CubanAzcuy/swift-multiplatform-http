@@ -2,7 +2,8 @@
 import JavaScriptKit
 import SwiftMultiplatformFoundation
 
-/// The browser's `fetch`, with nothing stored: no cache, no cookies, and the page's address is not sent along.
+/// The browser's `fetch`, with nothing stored: no cache, no cookies (unless `HttpRequest.sendsOwnCookies`), and the page's address is not
+/// sent along.
 ///
 /// What a web page can't do differently:
 /// - The browser follows redirects itself, and would take a login along to wherever they lead. So a request with `Authorization`, `Cookie`, one of
@@ -74,7 +75,7 @@ private final class WebCall: @unchecked Sendable {
         options.method = .string(request.method)
         options.signal = controller.signal
         options.cache = "no-store"
-        options.credentials = "omit"
+        options.credentials = .string(request.sendsOwnCookies ? "same-origin" : "omit")
         options.referrerPolicy = "no-referrer"
         options.redirect = .string(request.followRedirects && !carriesLogin(request) ? "follow" : "manual")
         let headers = JSObject.global.Headers.function!.new()

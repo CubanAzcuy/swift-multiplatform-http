@@ -39,6 +39,9 @@ public struct HttpRequest: Sendable {
     /// Names of headers that hold a login under a name of your own: `Authorization`, `Cookie`, `X-Api-Key` and the like
     /// (`X-Plex-Token`, `X-Emby-Token`) are known. A redirect to another server doesn't get them.
     public var privateHeaders: [String] = []
+    /// For a web page calling its own server: the browser sends that server's cookies with the request, and keeps the ones it answers
+    /// with. Never to another origin. The other platforms keep no cookies and pay it no attention.
+    public var sendsOwnCookies = false
 
     public init(_ url: String, method: String = "GET", headers: HttpHeaders = [:], body: [UInt8]? = nil) {
         (self.url, self.method, self.headers, self.body) = (url, method, headers, body)
