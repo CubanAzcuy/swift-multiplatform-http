@@ -19,6 +19,20 @@ func redirect(_ r: HttpRequest, status: Int, headers: HttpHeaders) -> HttpReques
 /// Logins under the names that Plex, Jellyfin, Emby and many web services use.
 private let usualLogins = ["Proxy-Authorization", "X-Plex-Token", "X-Emby-Token", "X-Emby-Authorization", "X-MediaBrowser-Token", "X-Api-Key", "Api-Key"]
 
+/// True when a header holds a login: one of the usual names, or one the request lists in `privateHeaders`, whatever its case.
+func carriesLogin(_ r: HttpRequest) -> Bool {
+    let logins = Set((["Authorization", "Cookie"] + usualLogins + r.privateHeaders).map { $0.lowercased() })
+    return r.headers.fields.contains { logins.contains($0.name.lowercased()) }
+}
+
+/// An address as an error may name it: a query, a fragment or a name before the host can hold a login.
+func withoutLogin(_ url: String) -> String {
+    let bare = url.prefix { $0 != "?" && $0 != "#" }
+    guard let at = bare.lastIndex(of: "@") else { return String(bare) }
+    let scheme = bare.firstIndex(of: ":").map { String(bare[...$0]) + "//" } ?? ""
+    return scheme + bare[bare.index(after: at)...]
+}
+
 /// True when the new address is another server. The same one moving from http to https, both at their usual ports, is not.
 func leavesServer(from old: String, to new: String) -> Bool {
     let a = origin(old), b = origin(new)

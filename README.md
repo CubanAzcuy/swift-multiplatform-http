@@ -28,7 +28,9 @@ for try await piece in answer.body { save(piece) }
 
 Build with `COMPOSE_PLATFORM=web`, which is what brings JavaScriptKit in. `PlatformHttp` is then the browser's `fetch`: no cache, no cookies,
 no referrer. The app must have installed JavaScriptKit's event loop, as `runWebApp` does. Cancelling and timeouts work as elsewhere. The browser
-follows redirects itself, so `privateHeaders` can't be held back, and `followRedirects = false` turns a redirect into an error. A server
+follows redirects itself and would take a login to the next server, so a request with `Authorization`, `Cookie`, a usual login header or a name
+in `privateHeaders` follows none: it fails with `HttpError.redirects`, as any request does with `followRedirects = false`. Give such a server
+its final address. A server
 on another origin must allow the call (CORS); when it doesn't, the device is offline or the server is down, the error is the same, because a
 page is told no more. `SecureSocket` says that it is not there.
 

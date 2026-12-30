@@ -5,8 +5,11 @@ import SwiftMultiplatformFoundation
 /// The browser's `fetch`, with nothing stored: no cache, no cookies, and the page's address is not sent along.
 ///
 /// What a web page can't do differently:
-/// - The browser follows redirects itself. `privateHeaders` can't be held back from the next server, and only the browser's own rules apply.
-///   With `followRedirects` false a redirect is an error, because a page is not told where it leads.
+/// - The browser follows redirects itself, and would take a login along to wherever they lead. So a request with `Authorization`, `Cookie`, one of
+///   the usual login headers or a name in `privateHeaders` follows none: the redirect is `HttpError.redirects`, as it is with `followRedirects`
+///   false, because a page is not told where a redirect leads. Other requests follow, by the browser's own rules.
+///   A redirect whose answer doesn't allow the page (no CORS headers), or one of the browser's preflight, can't be told from an unreachable
+///   server: both are "Couldn't reach".
 /// - Another origin must allow the call (CORS), and only lets the page read the answer's headers it names.
 /// - `connectTimeout` has no meaning of its own: connecting counts as silence, as on Apple.
 /// - Some headers are the browser's alone (`User-Agent`, `Cookie`, `Host` and more): they are dropped without a word.
@@ -29,7 +32,6 @@ private final class WebCall: @unchecked Sendable {
     private let options: JSObject
     private let controller: JSObject
     private let silence: Double
-    private let followsRedirects: Bool
     private var reader: JSObject?
     private var timer: (handle: JSValue, closure: JSClosure)?
 
@@ -37,7 +39,6 @@ private final class WebCall: @unchecked Sendable {
         self.channel = channel
         address = request.url
         silence = request.readTimeout
-        followsRedirects = request.followRedirects
         controller = JSObject.global.AbortController.function!.new()
         options = JSObject.global.Object.function!.new()
         options.method = .string(request.method)
@@ -45,7 +46,7 @@ private final class WebCall: @unchecked Sendable {
         options.cache = "no-store"
         options.credentials = "omit"
         options.referrerPolicy = "no-referrer"
-        options.redirect = .string(request.followRedirects ? "follow" : "manual")
+        options.redirect = .string(request.followRedirects && !carriesLogin(request) ? "follow" : "manual")
         let headers = JSObject.global.Headers.function!.new()
         for field in request.headers.fields {
             // The browser refuses a name or value with characters a header can't have. Its words would repeat the value.
@@ -89,7 +90,7 @@ private final class WebCall: @unchecked Sendable {
     private func answer(_ response: JSObject) {
         disarm()
         if response.type.string == "opaqueredirect" {
-            return end(HttpError.network("the server redirects, and a web page is not told where to"))
+            return end(HttpError.redirects)
         }
         var headers = HttpHeaders()
         let entries = JSObject.global.Array.object!.from!(response.headers).object!

@@ -11,7 +11,7 @@ public struct PlatformHttp: HttpClient {
     }()
 
     public func exchange(_ request: HttpRequest) async throws -> HttpExchange {
-        guard let url = URL(string: request.url) else { throw HttpError.invalidRequest("bad URL: \(request.url)") }
+        guard let url = URL(string: request.url) else { throw HttpError.invalidRequest("bad URL: \(withoutLogin(request.url))") }
         var r = URLRequest(url: url)
         r.httpMethod = request.method
         r.httpBody = request.body.map { Data($0) }

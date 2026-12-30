@@ -13,6 +13,10 @@ let foundation = Target.Dependency.product(name: "SwiftMultiplatformFoundation",
 let isWeb = Context.environment["COMPOSE_PLATFORM"] == "web"
 let javaScript: [Target.Dependency] = isWeb ? [.product(name: "JavaScriptKit", package: "JavaScriptKit", condition: .when(platforms: [.wasi]))] : []
 
+// The page that Tests/Web/run.ts asks in a browser.
+let webTests: [Target] = !isWeb ? [] : [.executableTarget(name: "WebRedirectPage", dependencies: ["SwiftMultiplatformHttp",
+    .product(name: "JavaScriptKit", package: "JavaScriptKit"), .product(name: "JavaScriptEventLoop", package: "JavaScriptKit")], path: "Tests/Web/page")]
+
 let package = Package(
     name: "swift-multiplatform-http",
     platforms: [.iOS(.v17), .tvOS(.v17), .macOS(.v14)],
@@ -23,6 +27,6 @@ let package = Package(
         .target(name: "SwiftMultiplatformHttp", dependencies: [foundation, .target(name: "CSwiftMultiplatformCurl", condition: .when(platforms: [.linux]))] + javaScript),
         .systemLibrary(name: "CSwiftMultiplatformCurl", providers: [.apt(["libcurl4-openssl-dev"])]),
         .testTarget(name: "SwiftMultiplatformHttpTests", dependencies: ["SwiftMultiplatformHttp"]),
-    ],
+    ] + webTests,
     swiftLanguageModes: [.v5]
 )

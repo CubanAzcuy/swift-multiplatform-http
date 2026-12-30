@@ -35,6 +35,7 @@ public struct HttpRequest: Sendable {
     public var connectTimeout: Double = 10, readTimeout: Double = 10
     public var callTimeout: Double? = nil
     public var followRedirects = true
+    /// In a web page a request that holds a login follows no redirect either: it fails with `HttpError.redirects`.
     /// Names of headers that hold a login under a name of your own: `Authorization`, `Cookie`, `X-Api-Key` and the like
     /// (`X-Plex-Token`, `X-Emby-Token`) are known. A redirect to another server doesn't get them.
     public var privateHeaders: [String] = []
@@ -61,6 +62,9 @@ public enum HttpError: Error, Equatable, Sendable {
     case tooManyRedirects
     /// The connection closed before all of the body came.
     case truncated
+
+    /// What a web page throws where it would have to follow a redirect it may not: see `HttpRequest.followRedirects`.
+    public static let redirects = HttpError.network("the server redirects, and a web page is not told where to")
 }
 
 /// An answer whose body hasn't been read. Dropping it closes the connection.
@@ -163,7 +167,7 @@ private func monotonic() -> Double {
 
 private func check(_ r: HttpRequest) throws {
     let url = r.url.lowercased()
-    guard url.hasPrefix("http://") || url.hasPrefix("https://") else { throw HttpError.invalidRequest("not an http URL: \(r.url)") }
+    guard url.hasPrefix("http://") || url.hasPrefix("https://") else { throw HttpError.invalidRequest("not an http URL: \(withoutLogin(r.url))") }
     // A line break in a header would let its value add more headers.
     func clean(_ s: String) -> Bool { !s.utf8.contains { $0 == 10 || $0 == 13 || $0 == 0 } }
     guard clean(r.url), clean(r.method), r.headers.fields.allSatisfy({ clean($0.name) && clean($0.value) }) else { throw HttpError.invalidRequest("line break in the request") }
