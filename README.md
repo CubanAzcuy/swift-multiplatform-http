@@ -70,6 +70,9 @@ The product is `SwiftMultiplatformHttp`. On Android its Kotlin half comes along 
 swift test -j 3
 ```
 
+`SecureSocketTests` need the internet: they connect to badssl.com's hosts to see certificates refused (`--skip SecureSocketTests` leaves them out).
+`Tests/Web/run.ts` asks a page built here in headless Chrome, against servers on 127.0.0.1; its first lines say how.
+
 To work on several of these repos at once, put them side by side under their own names and set `SWIFT_MULTIPLATFORM_LOCAL` to that folder. Without it the
 neighbours come from GitHub.
 
