@@ -13,6 +13,8 @@ import SwiftMultiplatformFoundation
 /// - Another origin must allow the call (CORS), and only lets the page read the answer's headers it names.
 /// - `connectTimeout` has no meaning of its own: connecting counts as silence, as on Apple.
 /// - Some headers are the browser's alone (`User-Agent`, `Cookie`, `Host` and more): they are dropped without a word.
+/// - A page that is being left (or is hidden) is given no more time. A small request made then is sent with `keepalive`, so that it still
+///   arrives: a player's "stopped here", say.
 public struct PlatformHttp: HttpClient {
     public init() {}
 
@@ -25,6 +27,30 @@ public struct PlatformHttp: HttpClient {
     }
 }
 
+/// Whether the page is hidden or being left.
+private final class PageLeaving: @unchecked Sendable {
+    nonisolated(unsafe) static let shared = PageLeaving()
+    /// The browser gives all `keepalive` requests in flight 64 KB together.
+    static let mostBytes = 16 * 1024
+    private var leaving = false
+    private var closures: [JSClosure] = []
+
+    var now: Bool { leaving || JSObject.global.document.object?.visibilityState.string == "hidden" }
+
+    private init() {
+        guard let window = JSObject.global.window.object, let listen = window.addEventListener.function else { return }
+        for (type, value) in [("pagehide", true), ("pageshow", false)] {
+            let closure = JSClosure { [unowned self] _ in
+                leaving = value
+                return .undefined
+            }
+            closures.append(closure)
+            // Capturing, so that it runs before the app's own.
+            _ = listen(this: window, type, closure, true)
+        }
+    }
+}
+
 /// One `fetch`. A page has one thread, which is what makes it `Sendable`.
 private final class WebCall: @unchecked Sendable {
     private let channel: HttpChannel
@@ -32,13 +58,17 @@ private final class WebCall: @unchecked Sendable {
     private let options: JSObject
     private let controller: JSObject
     private let silence: Double
+    private let bodyBytes: Int
     private var reader: JSObject?
     private var timer: (handle: JSValue, closure: JSClosure)?
 
     init(_ request: HttpRequest, _ channel: HttpChannel) throws {
         self.channel = channel
         address = request.url
+        bodyBytes = request.body?.count ?? 0
         silence = request.readTimeout
+        // Listened for from the first request on, so that it is known before the app's own listeners ask for anything.
+        _ = PageLeaving.shared
         controller = JSObject.global.AbortController.function!.new()
         options = JSObject.global.Object.function!.new()
         options.method = .string(request.method)
@@ -60,6 +90,8 @@ private final class WebCall: @unchecked Sendable {
     }
 
     func start() {
+        // Decided now, not when the request was made: it may have waited in a queue until the page was left.
+        if bodyBytes <= PageLeaving.mostBytes && PageLeaving.shared.now { options.keepalive = .boolean(true) }
         arm()
         // `fetch` answers with a promise also for what it refuses, so nothing is thrown here.
         let promise = JSObject.global.fetch!(address, options).object!
